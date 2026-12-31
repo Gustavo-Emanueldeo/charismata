@@ -12,15 +12,20 @@ html,body{height:100%;overflow:hidden}
 body{background:#17132b;color:#f6e7c1;font-family:Georgia,serif;display:flex;flex-direction:column;touch-action:none}
 #tela{flex:1;min-height:0;position:relative}
 canvas{position:absolute;width:100%;height:100%;image-rendering:pixelated}
-@media (hover:hover) and (pointer:fine){.linha:last-of-type{display:none}.linha{width:100%;max-width:720px;margin:auto}}
-.linha{display:flex;gap:6px;padding:4px 8px}
+body{position:relative}
+#cartas{position:absolute;z-index:1;right:8px;top:calc(env(safe-area-inset-top,0px) + 8px);display:flex;flex-direction:column;gap:6px;width:118px}
+#ctl{position:absolute;z-index:1;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);display:flex;gap:10px}
+#pausa{position:absolute;z-index:1;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);width:40px;height:36px}
 button{font:inherit;color:inherit;border:2px solid #7a5327;border-radius:8px;background:#3a2a1d;touch-action:none}
-.carta{flex:1;background:#c99a5b;color:#24160a;padding:4px;font-size:13px;line-height:1.2}
+.carta{min-height:50px;background:#c99a5be6;color:#24160a;padding:3px;font-size:11px;line-height:1.2;border-radius:12px}
 .carta b{display:block}
 .carta:disabled{filter:grayscale(1) brightness(.55)}
-.ctl{flex:1;height:58px;font-size:20px}
-#menu{position:absolute;inset:0;background:#17132bee;display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px;text-align:center;overflow:auto}
-#menu>:first-child{margin-top:auto}#menu>:last-child{margin-bottom:auto}
+.ctl{width:66px;height:66px;border-radius:50%;font-size:22px;background:#0008;border-color:#f6e7c1aa}
+.ctl:active{background:#f6e7c166;transform:scale(.92)}
+[data-k=p]{margin-left:auto;font-size:13px}[data-k=a]{font-size:30px;background:#a8322dcc}
+#menu{position:absolute;z-index:5;inset:0;background:linear-gradient(#17132bf2 55%,#17132b33);display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px;text-align:center;overflow:auto}
+#tit{font-size:clamp(34px,10vw,60px);color:#ffd75e;text-shadow:3px 3px 0 #a8322d,6px 6px 0 #000;letter-spacing:2px}
+summary{cursor:pointer;font-size:15px}
 #menu p{max-width:34em;font-size:14px;line-height:1.45}
 #ir{padding:12px 28px;font-size:18px;background:#a8322d}
 </style>
@@ -28,16 +33,18 @@ button{font:inherit;color:inherit;border:2px solid #7a5327;border-radius:8px;bac
 <body>
 <div id="tela"><canvas id="c"></canvas>
 <div id="menu"><h1 id="tit">Charismata</h1>
-<p id="txt">A cidade foi invadida. Com sua armadura de caixa de mudança e a ajuda dos santos, vença as 5 raids.<br><br>Golpeie demônios para encher a barra de poder e invocar as cartas.<br>No PC: A/D ou setas andam, W ou ↑ pula, J ou espaço ataca, 1, 2 e 3 invocam os santos.</p>
-<button id="ir">Começar</button></div></div>
-<div class="linha">
+<button id="ir">▶ Jogar</button>
+<details><summary>Como jogar</summary><p id="txt">A cidade foi invadida. Com sua armadura de caixa de mudança e a ajuda dos santos, vença as 5 raids.<br><br>Golpeie demônios para encher a barra de poder e invocar as cartas.<br>No PC: A/D ou setas andam, W ou ↑ pula, J ou espaço ataca, 1, 2 e 3 invocam os santos.</p>
+</details></div></div>
+<button id="pausa" aria-label="Pausar">II</button>
+<div id="cartas">
 <button class="carta" data-c="0"><b>São Bento</b>Cruz protetora e cura (35)</button>
 <button class="carta" data-c="1"><b>N. Sra. de Guadalupe</b>Chuva de rosas em fogo (55)</button>
 <button class="carta" data-c="2"><b>Santo Antônio</b>Martelo dos hereges (80)</button>
 </div>
-<div class="linha">
+<div id="ctl">
 <button class="ctl" data-k="e" aria-label="Esquerda">◀</button><button class="ctl" data-k="d" aria-label="Direita">▶</button>
-<button class="ctl" data-k="p">Pular</button><button class="ctl" data-k="a">Atacar</button>
+<button class="ctl" data-k="p">Pular</button><button class="ctl" data-k="a" aria-label="Atacar">⚔</button>
 </div>
 <script>
 const $=s=>document.querySelector(s),cv=$('#c'),g=cv.getContext('2d'),menu=$('#menu');
@@ -45,14 +52,14 @@ const RAIDS=[['Praça da Matriz',{i:6}],['Feira do Centro',{i:6,m:4}],['Beco dos
 const TIPOS={i:{vida:2,v:65,w:24,h:34,d:8},m:{vida:1,v:85,w:26,h:18,d:6},b:{vida:6,v:38,w:40,h:54,d:16},B:{vida:45,v:32,w:80,h:110,d:24}};
 const CUSTO=[35,55,80],K={};
 let W=600,H=360,chao=300,p,ini,fila,raid,poder,fx,espera,rodando=false,aviso,tAviso,antes=0;
-function ajusta(){const r=$('#tela').getBoundingClientRect(),s=Math.max(.3,Math.min(r.width/420,r.height/300)),d=devicePixelRatio||1;
-W=r.width/s;H=r.height/s;chao=H-40;cv.width=Math.ceil(W/2);cv.height=Math.ceil(H/2);g.setTransform(.5,0,0,.5,0,0)}
+function ajusta(){const r=$('#tela').getBoundingClientRect(),s=Math.max(.3,Math.min(r.width/420,r.height/360)),d=devicePixelRatio||1;
+W=r.width/s;H=r.height/s;chao=H-Math.max(40,90/s);cv.width=Math.ceil(W/2);cv.height=Math.ceil(H/2);g.setTransform(.5,0,0,.5,0,0)}
 addEventListener('resize',ajusta);
 function fala(t){aviso=t;tAviso=2.2}
 function novaRaid(){fila=[];for(const[t,n]of Object.entries(RAIDS[raid][1]))for(let j=0;j<n;j++)fila.push(t);
 if(raid<4)fila.sort(()=>Math.random()-.5);espera=1.5;fala('Raid '+(raid+1)+': '+RAIDS[raid][0])}
-function comecar(){p={x:W/2,y:0,vy:0,f:1,vida:100,atq:0,inv:0,esc:0};ini=[];fx=[];raid=0;poder=20;novaRaid();menu.style.display='none';rodando=true}
-function fim(t,m){rodando=false;$('#tit').textContent=t;$('#txt').textContent=m;$('#ir').textContent='Jogar de novo';menu.style.display='flex'}
+function comecar(){p={x:W/2,y:0,vy:0,f:1,vida:100,atq:0,inv:0,esc:0};ini=[];fx=[];$('#pausa').textContent='II';raid=0;poder=20;novaRaid();menu.style.display='none';rodando=true}
+function fim(t,m){rodando=false;$('#tit').textContent=t;$('#txt').textContent=m;$('details').open=true;$('#ir').textContent='Jogar de novo';menu.style.display='flex'}
 function fere(e,n,emp){e.vida-=n;e.pisca=.15;e.x+=emp/(e.t=='B'?5:1);if(e.vida<=0&&!e.morto){e.morto=true;poder=Math.min(100,poder+6);fx.push({t:'puf',x:e.x,y:e.y,d:.4})}}
 function carta(i){if(!rodando||poder<CUSTO[i])return;poder-=CUSTO[i];fx=fx.filter(f=>f.t!='santo');fx.push({t:'santo',s:i,d:2.2});
 if(i==0){p.vida=Math.min(100,p.vida+30);p.esc=6;fala('São Bento: que a Cruz seja a minha luz!')}
@@ -125,7 +132,8 @@ const tecla=e=>TEC[e.key.length>1?e.key:e.key.toLowerCase()];
 onkeydown=e=>{if(tecla(e)){K[tecla(e)]=true;e.preventDefault()}if('123'.includes(e.key))carta(e.key-1)};
 onkeyup=e=>{if(tecla(e))K[tecla(e)]=false};
 oncontextmenu=e=>e.preventDefault();
-$('#ir').onclick=comecar;
+$('#ir').onclick=()=>{try{document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}comecar()};
+$('#pausa').onclick=()=>{if(!p||menu.style.display!='none')return;rodando=!rodando;$('#pausa').textContent=rodando?'II':'▶'};
 ajusta();requestAnimationFrame(quadro);
 </script>
 </body>
